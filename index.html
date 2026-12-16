@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MelodyForge AI – Imagine It. Generate It. Hear It.</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="#top" aria-label="MelodyForge AI home">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <rect x="3" y="14" width="4" height="12" rx="2" fill="currentColor" />
+          <rect x="10" y="6" width="4" height="20" rx="2" fill="currentColor" />
+          <rect
+            x="17"
+            y="10"
+            width="4"
+            height="16"
+            rx="2"
+            fill="currentColor"
+          />
+          <rect x="24" y="3" width="4" height="23" rx="2" fill="currentColor" />
+        </svg>
+        <span>MelodyForge <b>AI</b></span>
+      </a>
+      <nav class="links" id="navLinks" aria-label="Main">
+        <a href="#studio">Studio</a>
+        <a href="#generate">Generate Music</a>
+        <a href="#compositions">My Compositions</a>
+        <a href="#about">About AI</a>
+        <a href="#settings">Settings</a>
+      </nav>
+      <div class="nav-right">
+        <span class="api-dot" id="apiDot" title="Backend connection"></span>
+        <button
+          class="icon-btn"
+          id="themeToggle"
+          aria-label="Toggle light and dark theme"
+        >
+          ◐
+        </button>
+        <button
+          class="icon-btn menu-btn"
+          id="menuBtn"
+          aria-label="Menu"
+          aria-expanded="false"
+        >
+          ☰
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-text">
+          <p class="tagline">Imagine It. Generate It. Hear It.</p>
+          <h1>Your imagination, composed into music.</h1>
+          <p class="lead">
+            Create original musical compositions using deep learning.
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#generate">Generate music</a>
+            <a class="btn" href="#studio">Train a model</a>
+          </div>
+        </div>
+        <div class="hero-viz">
+          <canvas
+            id="heroViz"
+            aria-label="Training example or live playback spectrum"
+          ></canvas>
+          <p class="viz-caption" id="heroCaption">
+            This display reacts to real playback. Generate a piece and press
+            Play.
+          </p>
+        </div>
+      </section>
+
+      <section id="studio" class="section">
+        <h2>Studio</h2>
+        <p id="mode" class="badge ready"></p>
+        <p class="section-lead">
+          Six trained LSTM models come with 84 original MIDI examples. Select a
+          model below to inspect or retrain it. You can also generate music
+          immediately.
+        </p>
+
+        <div class="genre-grid" id="genreGrid" aria-live="polite"></div>
+
+        <div class="two-col">
+          <div class="panel" id="datasetManager">
+            <h3>Dataset manager</h3>
+            <label class="field"
+              >Dataset genre
+              <select id="dsGenre"></select>
+            </label>
+            <label class="field"
+              >MIDI files (.mid, .midi — up to <span id="maxMb">5</span> MB
+              each)
+              <input type="file" id="dsFiles" accept=".mid,.midi" multiple />
+            </label>
+            <div class="btn-row">
+              <button class="btn" id="btnUpload">Add &amp; validate</button>
+              <button class="btn" id="btnPrepare">Prepare dataset</button>
+            </div>
+            <label class="check"
+              ><input type="checkbox" id="dsNormalize" /> Transpose to C major /
+              A minor (music21, slower)</label
+            >
+            <ul class="result-list" id="uploadResults"></ul>
+            <p class="hint" id="dsInfo">
+              Files you upload are stored in <code>data/&lt;genre&gt;/</code> on
+              the machine running the backend.
+            </p>
+          </div>
+
+          <div class="panel" id="trainPanel">
+            <h3>Train model</h3>
+            <label class="field"
+              >Training model<select id="modelSelect"></select
+            ></label>
+            <div class="grid-fields">
+              <label class="field"
+                >Epochs
+                <input type="number" id="trEpochs" min="1" max="200" value="15"
+              /></label>
+              <label class="field"
+                >Batch size
+                <input type="number" id="trBatch" min="4" max="256" value="64"
+              /></label>
+              <label class="field"
+                >Sequence length
+                <input type="number" id="trSeq" min="16" max="512" value="128"
+              /></label>
+              <label class="field"
+                >Hidden units
+                <input
+                  type="number"
+                  id="trHidden"
+                  min="32"
+                  max="1024"
+                  value="256"
+              /></label>
+            </div>
+            <label class="check"
+              ><input type="checkbox" id="trGpu" /> Use GPU if available
+              (otherwise CPU)</label
+            >
+            <div class="btn-row">
+              <button class="btn primary" id="btnTrain" disabled>
+                Train genre model
+              </button>
+              <button class="btn" id="btnStop" disabled>Stop training</button>
+            </div>
+            <p class="hint">
+              Training runs in the background. The dashboard below shows real
+              values measured during training.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel" id="dashboard">
+          <h3>Training dashboard</h3>
+          <div class="job-status" id="jobStatus" role="status">
+            No job has been started yet.
+          </div>
+          <div class="progress"><div id="jobBar"></div></div>
+          <dl class="stats" id="trainStats"></dl>
+          <div class="chart-wrap">
+            <canvas
+              id="lossChart"
+              height="150"
+              aria-label="Training and validation loss per epoch"
+            ></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="generate" class="section">
+        <h2>Generate music</h2>
+        <div class="banner" id="genBanner" role="status">
+          Checking model status…
+        </div>
+
+        <div class="studio-grid">
+          <div class="panel controls">
+            <fieldset>
+              <legend>Genre</legend>
+              <div class="chips" id="genreChips"></div>
+            </fieldset>
+            <label class="field"
+              >Instrument
+              <select id="instrument"></select>
+            </label>
+            <label class="field"
+              >Tempo <output id="bpmOut">100 BPM</output>
+              <input type="range" id="bpm" min="50" max="200" value="100" />
+            </label>
+            <fieldset>
+              <legend>Duration</legend>
+              <div class="seg" id="durSeg">
+                <label
+                  ><input type="radio" name="dur" value="short" /><span
+                    >Short</span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="dur" value="medium" checked /><span
+                    >Medium</span
+                  ></label
+                >
+                <label
+                  ><input type="radio" name="dur" value="long" /><span
+                    >Long</span
+                  ></label
+                >
+              </div>
+              <p class="hint" id="durHint"></p>
+            </fieldset>
+            <label class="field"
+              >Creativity (temperature) <output id="tempOut">1.00</output>
+              <input
+                type="range"
+                id="temp"
+                min="0.2"
+                max="2"
+                step="0.05"
+                value="1"
+              />
+            </label>
+            <p class="hint">
+              Temperature divides the model's scores before sampling. Low values
+              pick the most likely next event (safe, repetitive); high values
+              flatten the odds so unlikely events appear more often (varied,
+              riskier).
+            </p>
+            <div class="btn-row">
+              <button class="btn primary" id="btnGenerate" disabled>
+                Generate music
+              </button>
+              <button class="btn" id="btnRegenerate" disabled>
+                Regenerate
+              </button>
+            </div>
+          </div>
+
+          <div class="panel player">
+            <div class="now" id="nowPlaying">No composition yet</div>
+            <div class="meta-line" id="nowMeta">
+              Generate a piece to see its details.
+            </div>
+            <div class="transport">
+              <button class="btn primary" id="btnPlay" disabled>Play</button>
+              <button class="btn" id="btnPause" disabled>Pause</button>
+              <button class="btn" id="btnResume" disabled>Resume</button>
+              <button class="btn" id="btnStopPlay" disabled>Stop</button>
+              <span class="time" id="timeLabel">0:00 / 0:00</span>
+            </div>
+            <input
+              type="range"
+              id="seek"
+              min="0"
+              max="1000"
+              value="0"
+              disabled
+              aria-label="Playback position"
+            />
+            <canvas
+              id="pianoRoll"
+              aria-label="Piano roll of the generated notes"
+            ></canvas>
+            <canvas
+              id="scope"
+              aria-label="Waveform and spectrum of the playing audio"
+            ></canvas>
+            <div class="btn-row">
+              <button class="btn" id="btnMidi" disabled>Download MIDI</button>
+              <button class="btn" id="btnWav" disabled>Export WAV</button>
+              <button class="btn" id="btnInfo" disabled>
+                Download info (JSON)
+              </button>
+              <button class="btn" id="btnContinue" disabled>
+                Continue this piece
+              </button>
+            </div>
+            <p class="hint" id="exportHint">
+              Tempo and instrument changes apply to playback and exports of the
+              current piece.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="compositions" class="section">
+        <h2>My compositions</h2>
+        <p id="historyLead" class="section-lead">
+          History is kept in this browser; the notes and MIDI stay on the
+          backend that generated them.
+        </p>
+        <div class="history" id="history"></div>
+      </section>
+
+      <section id="about" class="section">
+        <h2>About the AI</h2>
+        <div class="two-col about">
+          <div>
+            <h3>How a piece is made</h3>
+            <p id="method">
+              Each MIDI file is converted to a stream of events: time shifts on
+              a sixteenth-note grid, note-on, note-off and loudness. An LSTM
+              learns to predict the next event from the ones before it. To
+              compose, the model is primed with a short passage from its
+              training data, then predicts one event at a time and samples from
+              its probabilities until the requested length is reached. The
+              priming passage is not included in the result.
+            </p>
+            <p>
+              The output can still echo patterns of the training music. A model
+              is only as varied as the MIDI it learned from.
+            </p>
+          </div>
+          <div>
+            <h3>What you hear</h3>
+            <p>
+              Playback parses the generated <code>.mid</code> file in your
+              browser and plays it with Tone.js synthesizers that imitate each
+              instrument. The downloaded MIDI carries the matching General MIDI
+              program, so a DAW or soundfont player will sound more realistic.
+            </p>
+            <p>
+              WAV export renders the same notes offline with the browser audio
+              engine, or on the server if you pick that in Settings.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings" class="section">
+        <h2>Settings</h2>
+        <div class="panel settings">
+          <label class="field"
+            >Backend URL (empty uses the built-in server)
+            <input
+              type="text"
+              id="setApi"
+              placeholder="http://127.0.0.1:5000"
+            />
+          </label>
+          <label class="field"
+            >WAV export engine
+            <select id="setWav">
+              <option value="browser">Browser (Tone.js offline render)</option>
+              <option value="server">
+                Server (FluidSynth or built-in synth)
+              </option>
+            </select>
+          </label>
+          <label class="field"
+            >Master volume <output id="volOut">80%</output>
+            <input type="range" id="setVol" min="0" max="100" value="80" />
+          </label>
+          <div class="btn-row">
+            <button class="btn" id="btnSaveSettings">Save settings</button>
+            <button class="btn danger" id="btnClearHistory">
+              Clear history list
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      MelodyForge AI · CodeAlpha AI Internship · Task 3: Music Generation with
+      AI
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="vendor/Tone.js"></script>
+    <script src="vendor/Midi.js"></script>
+    <script src="vendor/chart.umd.js"></script>
+    <script src="corpus.js"></script>
+    <script src="vendor/tf.min.js"></script>
+    <script src="network.js"></script>
+    <script src="models.js"></script>
+    <script src="local.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
